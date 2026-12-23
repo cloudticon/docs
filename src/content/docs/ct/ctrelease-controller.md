@@ -94,6 +94,8 @@ jobs:
             --push
 ```
 
+Image names must be lowercase. If your GitHub owner or repository name has capital letters, write the image names out in lowercase instead of using `github.repository`.
+
 ## Install the controller
 
 ### Requirements
@@ -248,7 +250,7 @@ spec:
   image: ghcr.io/acme/app-package:v1.4.0 # {"$imagepolicy": "flux-system:app-package"}
 ```
 
-Use a new tag for every build. The controller renders when the `CtRelease` changes, so pushing a new image under the same tag has no effect.
+Use a new tag for every build. The controller renders when the `CtRelease` changes, so pushing a new image under the same tag does not start a render.
 
 ## Read the state
 

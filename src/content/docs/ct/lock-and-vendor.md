@@ -159,6 +159,10 @@ ct check --locked --offline
 
 A package that is in neither place fails:
 
+```bash
+ct template web . --offline
+```
+
 ```text
 Error: 2 problems
 config.ct:1:27: package github.com/cloudticon/k8s@v1.38.1 at commit c7d58c59fa64ee4225864e2514d38473de2e890a is not in the cache [import]
