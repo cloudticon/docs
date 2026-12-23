@@ -40,6 +40,17 @@ export default defineConfig({
           ],
         },
         {
+          label: "GitOps & packages",
+          items: [
+            { label: "Pin and vendor packages", slug: "ct/lock-and-vendor" },
+            { label: "Render Release files", slug: "ct/render-and-releases" },
+            {
+              label: "Build images and use CtRelease",
+              slug: "ct/ctrelease-controller",
+            },
+          ],
+        },
+        {
           label: "CT Dev",
           items: [
             { label: "Overview", slug: "ct-dev/overview" },
