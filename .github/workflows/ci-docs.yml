@@ -36,7 +36,7 @@ jobs:
           args: >-
             --verbose
             --no-progress
-            --base-url https://cloudticon.com
+            --root-dir ${{ github.workspace }}/dist
             --accept 200,429
             --max-retries 3
             --retry-wait-time 2
