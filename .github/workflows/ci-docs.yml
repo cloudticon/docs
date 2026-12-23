@@ -37,6 +37,7 @@ jobs:
             --verbose
             --no-progress
             --root-dir ${{ github.workspace }}/dist
+            --index-files index.html
             --accept 200,429
             --max-retries 3
             --retry-wait-time 2
