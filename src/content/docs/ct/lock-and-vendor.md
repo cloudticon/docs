@@ -19,7 +19,7 @@ A branch such as `@master` moves, and a tag can be moved. Without a lock, two ma
 
 The examples on this page use a project with two files and a values file:
 
-```ts
+```ts ct="web"
 // main.ct
 import { service } from "github.com/cloudticon/k8s@v1.38.1";
 import "./config.ct";
@@ -27,14 +27,14 @@ import "./config.ct";
 service({ name: "web", selector: { app: "web" }, ports: [{ port: 80 }] });
 ```
 
-```ts
+```ts ct="web" file="config.ct"
 // config.ct
 import { configMap } from "github.com/cloudticon/k8s@v1.38.1";
 
 configMap({ name: "web", data: { LOG_LEVEL: Values.logLevel } });
 ```
 
-```json
+```json ct="web" file="values.json"
 { "logLevel": "info" }
 ```
 
@@ -138,6 +138,8 @@ ct vendor ./deploy -o ../gitops/vendor/github.com/acme/app/deploy
 
 Only what a render needs is copied: `main.ct` and the local files it imports, `values.*` and `values-*` files at the top of the package, and `ct.lock`. Application sources and `.env` files stay behind.
 
+The lock covers only the dependencies. ct notices a change inside the copied `vendor/`, but not in the package's own files: an edit to the copied `main.ct` or `values.json` still renders with `ct render --locked --offline`. So do not edit the copy. Change the source package, run `ct vendor` with `-o` again, and review the result in a pull request.
+
 ct replaces only directories that it wrote itself. If the target holds anything else, `ct vendor` refuses and changes nothing.
 
 ## Work without a network
@@ -165,19 +167,19 @@ ct template web . --offline
 
 ```text
 Error: 2 problems
-config.ct:1:27: package github.com/cloudticon/k8s@v1.38.1 at commit c7d58c59fa64ee4225864e2514d38473de2e890a is not in the cache [import]
-    1 | import { configMap } from "github.com/cloudticon/k8s@v1.38.1";
+config.ct:2:27: package github.com/cloudticon/k8s@v1.38.1 at commit c7d58c59fa64ee4225864e2514d38473de2e890a is not in the cache [import]
+    2 | import { configMap } from "github.com/cloudticon/k8s@v1.38.1";
   hint: run `ct vendor`, or render once without --offline to fill the cache
-main.ct:1:25: package github.com/cloudticon/k8s@v1.38.1 at commit c7d58c59fa64ee4225864e2514d38473de2e890a is not in the cache [import]
-    1 | import { service } from "github.com/cloudticon/k8s@v1.38.1";
+main.ct:2:25: package github.com/cloudticon/k8s@v1.38.1 at commit c7d58c59fa64ee4225864e2514d38473de2e890a is not in the cache [import]
+    2 | import { service } from "github.com/cloudticon/k8s@v1.38.1";
   hint: run `ct vendor`, or render once without --offline to fill the cache
 ```
 
 ## Fix a version conflict
 
-A render loads one version of each package. If `config.ct` still imports `v1.37.1` while `main.ct` imports `v1.38.1`, an unlocked render stops:
+A render loads one version of each package. If `config.ct` still imports `v1.37.1` while `main.ct` imports `v1.38.1`, an unlocked render stops with the code `version-conflict`:
 
-```ts
+```ts ct="conflict" file="config.ct" error="version-conflict"
 // config.ct
 import { configMap } from "github.com/cloudticon/k8s@v1.37.1";
 

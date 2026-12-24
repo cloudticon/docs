@@ -31,11 +31,13 @@ ct types [dir] [flags]
 
 | File | Contents |
 | --- | --- |
-| `values.d.ts` | `CtValues` interface inferred from `values.json` / `values.yaml` |
-| `globals.d.ts` | `declare const Values: CtValues` + runtime globals |
-| `dev.d.ts` *(with `--dev`)* | Dev globals: `config()`, `dev()`, `env()`, `prompt()` + `CtResource` + `CtEnvKey` unions |
+| `values.d.ts` | `CtValues` interface inferred from the project's values file |
+| `globals.d.ts` | Types of the globals `Values`, `Release` and `hashedName` |
+| `dev.d.ts` *(with `--dev`)* | Dev globals: `config()`, `dev()`, `env()`, `prompt()`, with the `CtResource` and `CtEnvKey` unions |
 
-The command also resolves and caches URL imports so IDE resolution works offline.
+The command also downloads the packages that `main.ct` imports, so the editor can resolve them offline.
+
+The types are for your editor only. ct does not check TypeScript types when it renders; it validates the rendered objects. An optional key written as `null` in the values file gets the type `any`.
 
 Output directory defaults to `~/.ct/types/<project-hash>`. The path is printed to stdout so tools (e.g. the [CT VS Code extension](/ct-vscode/overview/)) can consume it.
 
@@ -101,5 +103,6 @@ Generates `dev.d.ts` with:
 
 ## See also
 
+- [Values](/ct/values/) — how `Values` is built
 - [CT VS Code](/ct-vscode/overview/) — extension that runs `ct types` automatically
 - [CT Dev](/ct-dev/overview/) — dev mode documentation
