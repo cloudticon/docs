@@ -15,7 +15,7 @@ The script detects your OS and architecture, downloads the matching binary, and 
 
 ### Via `go install`
 
-If you already have a Go toolchain (1.22+):
+If you already have a Go toolchain (1.27+; Go 1.21 and newer downloads the required version itself):
 
 ```bash
 go install github.com/cloudticon/ct/cmd/ct@latest
@@ -70,153 +70,188 @@ This creates a minimal project:
 my-app/
   main.ct         # resource definitions (TypeScript syntax)
   values.json     # configurable values
+  AGENTS.md       # instructions for AI coding agents
+  CLAUDE.md       # imports AGENTS.md
+  .gitattributes  # marks .ct files as TypeScript
 ```
 
 ### 2. Define your workload
 
-Edit `main.ct` — a few lines of TypeScript replace hundreds of YAML:
+Edit `main.ct` — a few lines of TypeScript replace a hundred lines of YAML:
 
-```ts
-import { deployment, service, ingress } from "github.com/cloudticon/k8s@master";
+```ts ct="my-app"
+import { app, expose, probe } from "github.com/cloudticon/k8s-factories@v1.1.0";
 
-const app = "api";
-
-const labels = {
-  "app.kubernetes.io/name": app,
-  "app.kubernetes.io/part-of": "my-app",
-  "app.kubernetes.io/managed-by": "ct",
-};
-
-deployment({
-  name: app,
-  labels,
-  image: "ghcr.io/acme/api:1.4.2",
-  replicas: 3,
-  resources: {
-    requests: { cpu: "100m", memory: "128Mi" },
-    limits:   { cpu: "500m", memory: "512Mi" },
-  },
+const api = app.web({
+  name: "api",
+  image: Values.image,
+  replicas: Values.replicas,
+  ports: { http: Values.port },
+  probes: probe.http("/health"),
+  resources: "small",
 });
 
-service({
-  name: app,
-  labels,
-  selector: labels,
-  ports: [
-    { name: "http",    port: 80,   targetPort: 3000 },
-    { name: "metrics", port: 9090, targetPort: 9090 },
-  ],
-});
-
-ingress({
-  name: app,
-  labels,
-  rules: [
-    {
-      host: "api.example.com",
-      http: {
-        paths: [
-          {
-            path: "/",
-            pathType: "Prefix",
-            backend: { service: app, port: 80 },
-          },
-        ],
-      },
-    },
-  ],
+expose.ingress({
+  name: "api",
+  hosts: [Values.host],
+  routes: { "/": api },
 });
 ```
+
+`Values` is what `values.json` declares:
+
+```json ct="my-app" file="values.json"
+{
+  "image": "ghcr.io/acme/api:1.4.2",
+  "replicas": 3,
+  "port": 3000,
+  "host": "api.example.com"
+}
+```
+
+`app.web` and `expose.ingress` come from [k8s-factories](/patterns/high-level-factories/). The pods run as a non-root user, so the image has to support that. For full control over every field, use the primitives from [`github.com/cloudticon/k8s`](/patterns/base-primitive/).
 
 ### 3. Preview rendered manifests
 
+Check the project first. `ct check` renders and validates it with every values file and needs no cluster:
+
 ```bash
-ct template . --namespace default
+ct check
 ```
 
-CT bundles `main.ct`, evaluates it against `values.json`, and prints Kubernetes YAML to stdout — **~40 lines of CT become ~120 lines of YAML**. Review the output before touching the cluster.
+```text
+values.json  ok
+```
+
+Then print the manifests. The first argument is the release name:
+
+```bash
+ct template my-app . --namespace default
+```
+
+CT bundles `main.ct`, evaluates it against `values.json`, validates every object against the Kubernetes API types, and prints YAML to stdout — **17 lines of CT become 117 lines of YAML**. Review the output before touching the cluster.
 
 <details>
 <summary><strong>Show generated YAML</strong></summary>
 
 ```yaml
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: policy/v1
+kind: PodDisruptionBudget
 metadata:
+  labels:
+    app.kubernetes.io/managed-by: ct
+    ct.cloudticon.com/instance: my-app
   name: api
   namespace: default
-  labels:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: my-app
-    app.kubernetes.io/managed-by: ct
 spec:
-  replicas: 3
+  maxUnavailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: api
-      app.kubernetes.io/part-of: my-app
-      app.kubernetes.io/managed-by: ct
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: api
-        app.kubernetes.io/part-of: my-app
-        app.kubernetes.io/managed-by: ct
-    spec:
-      containers:
-        - name: api
-          image: ghcr.io/acme/api:1.4.2
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "500m"
-              memory: "512Mi"
+      app: api
 ---
 apiVersion: v1
 kind: Service
 metadata:
+  labels:
+    app: api
+    app.kubernetes.io/managed-by: ct
+    ct.cloudticon.com/instance: my-app
   name: api
   namespace: default
-  labels:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: my-app
-    app.kubernetes.io/managed-by: ct
 spec:
-  selector:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: my-app
-    app.kubernetes.io/managed-by: ct
   ports:
     - name: http
-      port: 80
-      targetPort: 3000
-    - name: metrics
-      port: 9090
-      targetPort: 9090
+      port: 3000
+      targetPort: http
+  selector:
+    app: api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: api
+    app.kubernetes.io/managed-by: ct
+    ct.cloudticon.com/instance: my-app
+  name: api
+  namespace: default
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: api
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - image: ghcr.io/acme/api:1.4.2
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+          name: api
+          ports:
+            - containerPort: 3000
+              name: http
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            failureThreshold: 24
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
+  labels:
+    app.kubernetes.io/managed-by: ct
+    ct.cloudticon.com/instance: my-app
   name: api
   namespace: default
-  labels:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: my-app
-    app.kubernetes.io/managed-by: ct
 spec:
   rules:
     - host: api.example.com
       http:
         paths:
-          - path: /
-            pathType: Prefix
-            backend:
+          - backend:
               service:
                 name: api
                 port:
-                  number: 80
+                  number: 3000
+            path: /
+            pathType: Prefix
 ```
 
 </details>
@@ -225,7 +260,7 @@ spec:
 
 Create a `dev.ct` file to configure your dev loop:
 
-```ts
+```ts skip="dev.ct: configures ct dev, renders nothing"
 config({
   namespace: "my-app-dev",
 });
@@ -238,11 +273,13 @@ dev("api", {
 });
 ```
 
-Then run:
+Then run it against a development cluster:
 
 ```bash
-ct dev
+ct dev --context my-dev-cluster
 ```
+
+In a terminal, `--context` is optional and the current kubeconfig context is the default. Without a terminal (CI, coding agents) it is required.
 
 CT applies your resources, patches the workload for development (removes probes, overrides command), and starts:
 
@@ -251,27 +288,33 @@ CT applies your resources, patches the workload for development (removes probes,
 - **Log streaming** — colored output from all dev targets.
 - **Terminal** — drops you into the container shell.
 
-Edit code locally, see it live on the cluster — no image rebuilds, no redeploys. See [CT Dev](/ct/ct-dev/) for the full config reference.
+Edit code locally, see it live on the cluster — no image rebuilds, no redeploys. See [CT Dev](/ct-dev/overview/) for the full config reference.
 
 ### 5. Apply to a cluster (optional)
 
-When ready for a clean deploy without dev mode:
+When ready for a clean deploy without dev mode, look at the changes first:
 
 ```bash
-ct apply . --namespace default
+ct diff my-app . --namespace default --context my-cluster
 ```
 
-Uses server-side apply — no `kubectl` pipe needed.
+Then apply them:
+
+```bash
+ct apply my-app . --namespace default --context my-cluster
+```
+
+`ct apply` uses server-side apply and removes objects that disappeared from the code — no `kubectl` pipe needed. See [`ct diff`](/ct/cmd-diff/) and [`ct apply`](/ct/cmd-apply/).
 
 ## Shell completion
 
-CT does not ship built-in completions yet. You can create a simple alias helper in your shell profile:
+`ct completion` generates the script for `bash`, `zsh`, `fish` or `powershell`. For the current bash session:
 
 ```bash
-# ~/.bashrc or ~/.zshrc
-alias ctt='ct template . --namespace'
-alias cta='ct apply . --namespace'
+source <(ct completion bash)
 ```
+
+`ct completion bash --help` (or `zsh`, `fish`, `powershell`) shows how to load it for every session.
 
 ## Troubleshooting
 
@@ -280,15 +323,15 @@ alias cta='ct apply . --namespace'
 1. Restart your shell session or run `source ~/.bashrc` / `source ~/.zshrc`.
 2. Check whether the binary exists:
 
-```bash
-ls -l /usr/local/bin/ct
-```
+   ```bash
+   ls -l /usr/local/bin/ct
+   ```
 
-1. If you used `go install`, make sure `$GOPATH/bin` is in `PATH`:
+3. If you used `go install`, make sure `$GOPATH/bin` is in `PATH`:
 
-```bash
-export PATH="$PATH:$(go env GOPATH)/bin"
-```
+   ```bash
+   export PATH="$PATH:$(go env GOPATH)/bin"
+   ```
 
 ### Permission denied during install
 
@@ -308,20 +351,19 @@ If your system policy blocks `sudo`, install via `go install` or build from sour
 
 ### URL imports fail after install
 
-CT resolves `github.com/…` imports at bundle time. If they fail:
+CT downloads `github.com/…` imports with `git` at render time. If they fail with the `import` diagnostic:
 
-1. Check git and HTTPS access to the repository.
-2. Clear the import cache:
+- Check that `git` is installed and can reach the repository over HTTPS.
+- Check that the version after `@` is an existing tag, branch or commit.
+- Download the packages again, ignoring the cache in `~/.ct/cache`:
 
 ```bash
-rm -rf ~/.ct/cache/
+ct template my-app . --no-cache
 ```
-
-1. Re-run `ct template .`.
 
 ## Next steps
 
 - **[CLI Reference](/ct/cli-reference/)** — full command and flag guide.
 - **[CT VS Code](/ct-vscode/overview/)** — editor integration and IntelliSense.
 - **[K8s Factories](/patterns/base-primitive/)** — reusable resource helpers.
-- **[CT Dev](/ct/ct-dev/)** — live development mode on a cluster.
+- **[CT Dev](/ct-dev/overview/)** — live development mode on a cluster.

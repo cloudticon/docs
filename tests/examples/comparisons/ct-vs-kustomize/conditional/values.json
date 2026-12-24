@@ -1,0 +1,7 @@
+{
+  "hpa": {
+    "enabled": true,
+    "min": 2,
+    "max": 8
+  }
+}

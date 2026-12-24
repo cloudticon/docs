@@ -1,0 +1,8 @@
+{
+  "api": {
+    "enabled": true,
+    "image": "ghcr.io/acme/api:2.1.0",
+    "replicas": 2,
+    "maxReplicas": null
+  }
+}

@@ -1,0 +1,5 @@
+import { app } from "github.com/cloudticon/k8s-factories@v1.1.0";
+
+export function createApp(options: { name: string; image: string; replicas: number }) {
+  return app.web({ ...options, ports: { http: 8080 } });
+}
