@@ -296,7 +296,7 @@ webStack({
 });
 ```
 
-CT fetches and caches the module at `ct template` time — no `npm install`, no pre-build. Import a tag (`@v1.0.0`) or a commit SHA; a branch (`@main`) works too, but it moves. [`ct lock`](/ct/lock-and-vendor/) pins every import to a commit and content hash. To reject unknown or missing options at render time, declare the function with `defineFactory`: see [Custom factories](/patterns/factory-helpers/).
+CT fetches and caches the module at `ct template` time — no `npm install`, no pre-build. Import a tag (`@v1.0.0`); a branch (`@main`) works too, but it moves. A commit SHA does not work after `@`: to pin every import to a commit and content hash, use [`ct lock`](/ct/lock-and-vendor/). To reject unknown or missing options at render time, declare the function with `defineFactory`: see [Custom factories](/patterns/factory-helpers/).
 
 ---
 

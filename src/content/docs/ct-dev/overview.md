@@ -87,8 +87,8 @@ ct dev
   └─ Start in parallel:
        ├─ Port forwarding (per target, with reconnect)
        ├─ File sync — local → container (tar + exec, fsnotify)
-       ├─ Log streaming (colored per target)
-       └─ Terminal auto-attach (first target with .terminal)
+       └─ Terminal of the first target with .terminal,
+          or colored logs of every target when none has one
 ```
 
 ## CLI

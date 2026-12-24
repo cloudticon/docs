@@ -285,8 +285,8 @@ CT applies your resources, patches the workload for development (removes probes,
 
 - **File sync** — local changes stream into the container instantly.
 - **Port forwarding** — `localhost:3000` hits your running app.
-- **Log streaming** — colored output from all dev targets.
 - **Terminal** — drops you into the container shell.
+- **Log streaming** — colored output from all dev targets, only when no target sets `terminal`.
 
 Edit code locally, see it live on the cluster — no image rebuilds, no redeploys. See [CT Dev](/ct-dev/overview/) for the full config reference.
 
@@ -354,7 +354,7 @@ If your system policy blocks `sudo`, install via `go install` or build from sour
 CT downloads `github.com/…` imports with `git` at render time. If they fail with the `import` diagnostic:
 
 - Check that `git` is installed and can reach the repository over HTTPS.
-- Check that the version after `@` is an existing tag, branch or commit.
+- Check that the version after `@` is an existing tag or branch. A commit SHA does not work there; [`ct lock`](/ct/lock-and-vendor/) pins imports to commits.
 - Download the packages again, ignoring the cache in `~/.ct/cache`:
 
 ```bash

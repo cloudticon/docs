@@ -47,7 +47,7 @@ selector?: Record<string, string>
 
 Manual label selector used to find pods. When omitted, CT automatically extracts `spec.selector.matchLabels` from the Deployment/StatefulSet/DaemonSet/ReplicaSet named `name` in your rendered `main.ct` output.
 
-Use this for external resources not defined in `main.ct` (operators, shared databases, etc.):
+A `Job` normally needs it, because Kubernetes generates the selector of a Job only in the cluster: pass the labels of its pod template. Also use this for external resources not defined in `main.ct` (operators, shared databases, etc.):
 
 ```ts skip="dev.ct"
 dev("postgres", {
@@ -285,9 +285,11 @@ When you write `dev("api", { ... })` **without** a `selector`, CT automatically:
 2. Extracts `spec.selector.matchLabels` from the Deployment / StatefulSet / DaemonSet / ReplicaSet.
 3. Uses those labels to find running pods.
 
-Supported workload kinds: `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`.
+Supported workload kinds: `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`.
 
-For external resources, pass `selector` explicitly.
+CT patches a `Job` like the other kinds, but a Job normally has no `spec.selector.matchLabels` in `main.ct`, so pass `selector` with the labels of its pod template. Without it `ct dev` stops with an error.
+
+For external resources, pass `selector` explicitly too.
 
 ## Workload patching
 

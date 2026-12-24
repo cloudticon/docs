@@ -50,10 +50,10 @@ This means the default value serves dual purpose: fallback **and** type hint.
 
 Variables are loaded from two sources, merged in order:
 
-1. **`.env` file** — loaded from the project directory (or custom path via `--env-file`).
-2. **System environment** — `os.Environ()`.
+1. **System environment** — the variables of the shell that runs `ct dev`.
+2. **`.env` file** — loaded from the project directory (or custom path via `--env-file`).
 
-System environment variables **override** `.env` file values.
+`.env` file values **override** system environment variables.
 
 ```bash
 # .env
@@ -65,7 +65,7 @@ export API_PORT=8080
 ```
 
 ```ts skip="dev.ct"
-env("API_PORT")    // → "8080" (system wins)
+env("API_PORT")    // → "3000" (.env wins)
 env("DB_HOST")     // → "localhost" (from .env)
 env("MISSING")     // → ""
 ```
