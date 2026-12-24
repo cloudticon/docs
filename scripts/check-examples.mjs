@@ -212,7 +212,7 @@ function addFixtures(pages, checkAll) {
   }
 }
 
-function runCt(project, dir, cacheDir, extra) {
+function runCt(dir, cacheDir, extra) {
   const result = spawnSync(
     ct,
     ["template", "example", dir, "--error-format", "json", ...extra],
@@ -260,7 +260,7 @@ function checkProject(page, project, workDir, cacheDir) {
     // values.json is always the base; a values-<env> file goes on top of it.
     const overlays = [...project.files.keys()].filter((f) => /^values-[^/]+\.(json|ya?ml)$/.test(f));
     const runs = [[], ...overlays.map((f) => ["-f", path.join(dir, f)])].map((extra) =>
-      runCt(project, dir, cacheDir, extra),
+      runCt(dir, cacheDir, extra),
     );
     const codes = [...new Set(runs.flatMap((run) => run.codes))];
     const output = [...new Set(runs.map((run) => run.output))].filter(Boolean).join("\n");
