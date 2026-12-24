@@ -1,0 +1,48 @@
+import { defineFactory, deployment, service, z } from "github.com/cloudticon/k8s@v1.36.2";
+
+const quantities = z.object({ cpu: z.string().optional(), memory: z.string().optional() });
+
+export const createApi = defineFactory(
+  z.object({
+    name: z.string(),
+    image: z.string(),
+    replicas: z.number().optional().describe("Number of pods (default 2)."),
+    resources: z
+      .object({ requests: quantities.optional(), limits: quantities.optional() })
+      .optional(),
+  }),
+  (opts) => {
+    const name = `app-${opts.name}`;
+    const labels = { "app.kubernetes.io/name": name };
+
+    deployment({
+      name,
+      labels,
+      replicas: opts.replicas ?? 2,
+      selector: { matchLabels: labels },
+      template: {
+        metadata: { labels },
+        spec: {
+          containers: [
+            {
+              name: "api",
+              image: opts.image,
+              ports: [{ name: "http", containerPort: 8080 }],
+              resources: opts.resources ?? {
+                requests: { cpu: "100m", memory: "128Mi" },
+                limits: { memory: "512Mi" },
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    service({
+      name,
+      labels,
+      selector: labels,
+      ports: [{ port: 80, targetPort: "http" }],
+    });
+  },
+);

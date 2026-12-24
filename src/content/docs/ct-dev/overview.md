@@ -31,7 +31,7 @@ Dev config is a TypeScript-like file (`dev.ct`) executed by the CT runtime. Four
 
 ### Full example
 
-```ts
+```ts skip="dev.ct"
 // dev.ct
 
 const USERNAME = prompt("Which username do you want to use?");
@@ -99,6 +99,8 @@ ct dev --env-file .env.dev      # custom env file
 ct dev --env-file ""            # skip .env loading
 ct dev --context staging        # use specific kubeconfig context
 ```
+
+Without a terminal (CI, AI agents) `--context` is required: `ct dev` stops with exit code 2 before it changes anything. See the [CLI overview](/ct/cli-overview/).
 
 ## IDE support
 
