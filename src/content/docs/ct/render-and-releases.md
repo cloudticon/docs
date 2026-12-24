@@ -49,7 +49,7 @@ mkdir -p app/deploy gitops/releases/prod
 
 Save this as `app/deploy/main.ct`:
 
-```ts
+```ts ct="app"
 import { deployment, service } from "github.com/cloudticon/k8s@v1.38.1";
 
 const labels = { "app.kubernetes.io/name": Release.name };
@@ -77,7 +77,7 @@ service({
 
 And this as `app/deploy/values.json`:
 
-```json
+```json ct="app" file="values.json"
 { "image": "ghcr.io/acme/app:1.4.0", "replicas": 1 }
 ```
 

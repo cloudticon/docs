@@ -12,10 +12,10 @@ import CodeCompare from "../../../components/CodeCompare.astro";
 | Scope | Kubernetes manifests only | Any cloud resource (AWS, GCP, Azure, K8s, …) |
 | Language | TypeScript | HCL (HashiCorp Configuration Language) |
 | Output | Static YAML / JSON | API calls via providers (real provisioning) |
-| State | Stateless — no state file | Stateful — `terraform.tfstate` required |
-| Apply model | `ct template` → YAML → kubectl / ArgoCD | `terraform apply` — provisions directly |
+| State | No state file — `ct apply` keeps an inventory ConfigMap per release in the cluster | Stateful — `terraform.tfstate` required |
+| Apply model | `ct template` → YAML → ArgoCD / Flux, or `ct apply` (server-side apply + prune) | `terraform apply` — provisions directly |
 | IDE support | Full IntelliSense via generated `.d.ts` | HCL extension (limited vs TypeScript) |
-| Drift detection | GitOps tool responsibility | Built-in (`terraform plan`) |
+| Drift detection | `ct diff`, or your GitOps tool | Built-in (`terraform plan`) |
 | Learning curve | Know TypeScript + K8s YAML? You're done. | HCL syntax + provider schemas + state mechanics |
 | Modules / reuse | ES module imports from Git URLs | Terraform modules from registry / Git |
 
@@ -93,20 +93,16 @@ resource "kubernetes_service" "api" {
   }
 }`;
 
-export const ctK8sCode = `import { deployment, service }
-  from "github.com/cloudticon/k8s@master";
+export const ctK8sCode = /* ct="kubernetes" */ `import { app }
+  from "github.com/cloudticon/k8s-factories@v1.1.0";
 
-deployment({
+// a Deployment, a Service and a
+// PodDisruptionBudget
+app.web({
   name: "api",
-  replicas: Values.replicas,
-  image: Values.image,
-  port: 8080,
-});
-
-service({
-  name: "api",
-  port: 80,
-  targetPort: 8080,
+  image: "myapp:1.0",
+  ports: { http: 8080 },
+  replicas: 3,
 });`;
 
 <CodeCompare
@@ -119,7 +115,7 @@ service({
   rightCollapsible
 />
 
-Concise factory helpers vs verbose HCL resource blocks. The provider translates HCL to Kubernetes API calls and tracks state. CT just outputs YAML.
+Concise factory helpers vs verbose HCL resource blocks. The provider translates HCL to Kubernetes API calls and tracks state. CT validates the objects and outputs YAML. When you need every field, use the [primitives](/patterns/base-primitive/) with the same fields as the Kubernetes API.
 
 ## State: the fundamental difference
 
@@ -135,7 +131,7 @@ Terraform requires a **state file** (`terraform.tfstate`) that maps every manage
 
 ### CT
 
-CT is **stateless**. It generates YAML. The only "state" is your Git repo and whatever your GitOps tool tracks. Nothing to lock, nothing to corrupt, nothing to back up.
+CT has **no state file**. `ct template` only generates YAML: the "state" is your Git repo and whatever your GitOps tool tracks. `ct apply` keeps one inventory ConfigMap per release in the cluster to know what to prune, and `ct diff` compares your code with the live objects. There is no backend to set up or back up.
 
 ## Logic and conditionals
 
@@ -170,18 +166,21 @@ resource "kubernetes_horizontal_pod_autoscaler" "api" {
   }
 }`;
 
-export const ctLogicCode = `deployment({
-  name: "api",
-  replicas: Values.replicas,
-  image: Values.image,
-  port: 8080,
-});
+export const ctLogicCode = /* ct="logic" */ `import { app }
+  from "github.com/cloudticon/k8s-factories@v1.1.0";
 
-if (Values.hpa?.enabled) {
-  hpa({
+const { api } = Values;
+
+if (api.enabled) {
+  app.web({
     name: "api",
-    minReplicas: Values.replicas,
-    maxReplicas: Values.hpa.max,
+    image: api.image,
+    ports: { http: 8080 },
+    resources: "small",
+    // an autoscaler or a fixed number of pods
+    ...(api.maxReplicas
+      ? { scaling: { min: api.replicas, max: api.maxReplicas } }
+      : { replicas: api.replicas }),
   });
 }`;
 
@@ -200,15 +199,15 @@ if (Values.hpa?.enabled) {
 ## Modules vs imports
 
 export const terraformModuleCode = `module "api" {
-  source = "git::https://github.com/my-org/tf-modules.git//k8s-app?ref=v1.0"
+  source = "git::https://github.com/my-org/tf-modules.git//k8s-app?ref=v1.0.0"
 
   name     = "api"
   image    = var.api_image
   replicas = var.replicas
 }`;
 
-export const ctModuleCode = `import { createApp }
-  from "github.com/my-org/k8s-helpers@v1.0/app";
+export const ctModuleCode = /* ct="module" */ `import { createApp }
+  from "github.com/my-org/k8s-helpers@v1.0.0/app";
 
 createApp({
   name: "api",
@@ -237,7 +236,7 @@ Standard ES imports. Pin to a tag. No special module structure, no variable/outp
 ## When CT makes more sense
 
 - You only need **Kubernetes manifests** and already have a GitOps pipeline.
-- You want **stateless** generation — no `tfstate`, no backend, no locking headaches.
+- You want **no state backend** — no `tfstate` to store, share or repair.
 - You want real **TypeScript** instead of HCL for logic, loops, and composition.
 - You want **concise** manifests — CT factories vs verbose HCL resource blocks.
 - You want generated YAML you can review in a PR before it reaches the cluster.

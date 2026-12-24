@@ -1,0 +1,32 @@
+{
+  "name": "web",
+  "labels": {
+    "app.kubernetes.io/name": "web"
+  },
+  "ingress": {
+    "enabled": true,
+    "annotations": {
+      "example.com/team": "platform"
+    },
+    "tls": [
+      {
+        "hosts": [
+          "app.example.com"
+        ],
+        "secretName": "web-tls"
+      }
+    ],
+    "hosts": [
+      {
+        "host": "app.example.com",
+        "paths": [
+          {
+            "path": "/",
+            "pathType": "Prefix",
+            "port": 80
+          }
+        ]
+      }
+    ]
+  }
+}

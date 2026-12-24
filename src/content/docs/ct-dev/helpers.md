@@ -11,23 +11,26 @@ Read an environment variable from the merged `.env` file + system environment.
 
 ### env() signature
 
-```ts
+```ts skip="type signature"
 function env(name: string): string
-function env<T extends number>(name: string, defaultValue: T): T | string
+function env(name: string, defaultValue: number): number
+function env(name: string, defaultValue: boolean): boolean
+function env(name: string, defaultValue: string): string
 ```
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | yes | Environment variable name. |
-| `defaultValue` | `T` | no | Fallback value if the variable is not set. Also controls type coercion. |
+| `defaultValue` | `number` \| `boolean` \| `string` | no | Fallback value if the variable is not set. Also controls type coercion. |
 
 ### env() return value
 
 | Scenario | Return |
 | --- | --- |
 | Variable exists, no default | `string` — raw value |
-| Variable exists, default is `number` (int) | `number` — parsed as integer, falls back to string on parse error |
-| Variable exists, default is `number` (float) | `number` — parsed as float, falls back to string on parse error |
+| Variable exists, default is `number` | `number` — an error if the value is not a number |
+| Variable exists, default is `boolean` | `boolean` — an error if the value is not a boolean |
+| Variable exists but is empty, default is `number` or `boolean` | `defaultValue` |
 | Variable **not set**, no default | `""` — empty string |
 | Variable **not set**, default provided | `defaultValue` — returned as-is |
 
@@ -37,9 +40,9 @@ When a `defaultValue` is provided **and** the variable exists, the string value 
 
 | Default type | Coercion |
 | --- | --- |
-| `number` (integer, e.g. `8080`) | `parseInt` — returns number if valid, otherwise returns raw string |
-| `number` (float, e.g. `0.5`) | `parseFloat` — returns number if valid, otherwise returns raw string |
-| anything else | No coercion — raw string returned |
+| `number` (e.g. `8080` or `0.5`) | Parsed as a number; anything else stops `ct dev` |
+| `boolean` | `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`; anything else stops `ct dev` |
+| `string` | No coercion — raw string returned |
 
 This means the default value serves dual purpose: fallback **and** type hint.
 
@@ -47,10 +50,10 @@ This means the default value serves dual purpose: fallback **and** type hint.
 
 Variables are loaded from two sources, merged in order:
 
-1. **`.env` file** — loaded from the project directory (or custom path via `--env-file`).
-2. **System environment** — `os.Environ()`.
+1. **System environment** — the variables of the shell that runs `ct dev`.
+2. **`.env` file** — loaded from the project directory (or custom path via `--env-file`).
 
-System environment variables **override** `.env` file values.
+`.env` file values **override** system environment variables.
 
 ```bash
 # .env
@@ -61,15 +64,15 @@ DB_HOST=localhost
 export API_PORT=8080
 ```
 
-```ts
-env("API_PORT")    // → "8080" (system wins)
+```ts skip="dev.ct"
+env("API_PORT")    // → "3000" (.env wins)
 env("DB_HOST")     // → "localhost" (from .env)
 env("MISSING")     // → ""
 ```
 
 ### env() examples
 
-```ts
+```ts skip="dev.ct"
 // Simple string read
 const region = env("AWS_REGION");
 
@@ -105,7 +108,7 @@ Interactively prompt the user for input. Answers are **cached** on disk so subse
 
 ### prompt() signature
 
-```ts
+```ts skip="type signature"
 function prompt(question: string): string
 ```
 
@@ -124,7 +127,7 @@ Answers are persisted to `~/.ct/prompt_cache/<project-hash>.json`, keyed by the 
 | Run | Behavior |
 | --- | --- |
 | First run | Prints `question:` and waits for stdin input. Saves answer to cache. |
-| Subsequent runs | Prints `question [cached: answer]` and returns immediately. |
+| Subsequent runs | Prints `question [cached: answer]` with the path of the cache file and returns immediately. |
 
 The cache file is a simple JSON map:
 
@@ -141,19 +144,16 @@ The project hash is derived from the absolute path of the project directory (`SH
 
 ### prompt() examples
 
-```ts
+```ts skip="dev.ct"
 // Per-developer namespace
 const USERNAME = prompt("Which username do you want to use?");
 const NAMESPACE = `myapp-dev-${USERNAME}`;
 
-config({
-  namespace: NAMESPACE,
-});
-
-// Dynamic target selection
+// Value passed on to main.ct
 const CLUSTER = prompt("Target cluster?");
 
 config({
+  namespace: NAMESPACE,
   values: {
     cluster: CLUSTER,
   },
@@ -173,8 +173,8 @@ Target cluster?: staging
 
 ```text
 $ ct dev
-Which username do you want to use? [cached: john]
-Target cluster? [cached: staging]
+Which username do you want to use? [cached: john] (change it in /home/john/.ct/prompt_cache/c658e582b02228cd.json)
+Target cluster? [cached: staging] (change it in /home/john/.ct/prompt_cache/c658e582b02228cd.json)
 ...
 ```
 
@@ -184,7 +184,7 @@ Target cluster? [cached: staging]
 
 A common pattern is to use `env()` for CI/automation and `prompt()` for local development:
 
-```ts
+```ts skip="dev.ct"
 const USERNAME = env("DEV_USER") || prompt("Your username?");
 const NAMESPACE = `myapp-dev-${USERNAME}`;
 
@@ -201,4 +201,4 @@ config({
 });
 ```
 
-In CI, set `DEV_USER=ci` to skip the prompt. Locally, the prompt fires and caches the answer.
+In CI, set `DEV_USER=ci` to skip the prompt, and pass `--context`: without a terminal `ct dev` [requires it](/ct/cli-overview/). Locally, the prompt fires and caches the answer.

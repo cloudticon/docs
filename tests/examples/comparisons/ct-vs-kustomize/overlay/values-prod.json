@@ -1,0 +1,5 @@
+{
+  "env": "prod",
+  "replicas": 3,
+  "maxReplicas": 10
+}

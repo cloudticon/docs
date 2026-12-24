@@ -1,0 +1,10 @@
+import { app } from "github.com/cloudticon/k8s-factories@v1.1.0";
+
+export function createPostgres({ name, instances }: { name: string; instances: number }) {
+  app.stateful({
+    name,
+    image: "postgres:17",
+    replicas: instances,
+    storage: { "/data": "10Gi" },
+  });
+}

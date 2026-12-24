@@ -12,10 +12,10 @@ import CodeCompare from "../../../components/CodeCompare.astro";
 | Scope | Kubernetes manifests only | Any cloud resource (AWS, GCP, Azure, K8s, …) |
 | Language | TypeScript (Goja runtime) | TypeScript, Python, Go, C#, Java, YAML |
 | Output | Static YAML / JSON | Imperative API calls (real provisioning) |
-| State | Stateless — output is YAML, no state file | Stateful — state stored in Pulumi Cloud / S3 / local |
-| Apply model | `ct template` → YAML → kubectl / ArgoCD | `pulumi up` — provisions directly |
+| State | No state file — `ct apply` keeps an inventory ConfigMap per release in the cluster | Stateful — state stored in Pulumi Cloud / S3 / local |
+| Apply model | `ct template` → YAML → ArgoCD / Flux, or `ct apply` (server-side apply + prune) | `pulumi up` — provisions directly |
 | IDE support | Full IntelliSense via generated `.d.ts` | Full IntelliSense (native TypeScript SDK) |
-| Drift detection | GitOps tool responsibility (ArgoCD, Flux) | Built-in (`pulumi refresh`) |
+| Drift detection | `ct diff`, or your GitOps tool (ArgoCD, Flux) | Built-in (`pulumi refresh`) |
 | Learning curve | Know TypeScript + K8s YAML? You're done. | TypeScript + Pulumi resource model + provider SDKs |
 | Packaging | Git URL imports | npm / PyPI / NuGet packages |
 
@@ -35,7 +35,7 @@ This is the key distinction: **CT and Pulumi solve different problems**.
 └─────────────────────────────────┘
 ```
 
-Pulumi can also manage Kubernetes resources via its `@pulumi/kubernetes` provider, but it does so **imperatively** — it calls the Kubernetes API directly and tracks state. CT generates **declarative YAML** that feeds into your existing GitOps pipeline.
+Pulumi can also manage Kubernetes resources via its `@pulumi/kubernetes` provider, but it does so **imperatively** — it calls the Kubernetes API directly and tracks state. CT generates **declarative YAML** that feeds into your existing GitOps pipeline, or that `ct apply` sends to the cluster with server-side apply.
 
 ## Kubernetes resources: CT vs Pulumi
 
@@ -67,20 +67,31 @@ const svc = new k8s.core.v1.Service("api", {
   },
 });`;
 
-export const ctK8sCode = `import { deployment, service }
-  from "github.com/cloudticon/k8s@master";
+export const ctK8sCode = /* ct="kubernetes" */ `import { deployment, service }
+  from "github.com/cloudticon/k8s@v1.36.2";
+
+const labels = { app: "api" };
 
 deployment({
   name: "api",
-  replicas: Values.replicas,
-  image: Values.image,
-  port: 8080,
+  replicas: 3,
+  selector: { matchLabels: labels },
+  template: {
+    metadata: { labels },
+    spec: {
+      containers: [{
+        name: "api",
+        image: "myapp:1.0",
+        ports: [{ containerPort: 8080 }],
+      }],
+    },
+  },
 });
 
 service({
   name: "api",
-  port: 80,
-  targetPort: 8080,
+  selector: labels,
+  ports: [{ port: 80, targetPort: 8080 }],
 });`;
 
 <CodeCompare
@@ -93,7 +104,7 @@ service({
   rightCollapsible
 />
 
-Pulumi runs `pulumi up`, connects to the Kubernetes API, creates/updates resources, and stores state. CT runs `ct template`, outputs YAML, and you apply it however you want — `kubectl`, ArgoCD, Flux.
+Pulumi runs `pulumi up`, connects to the Kubernetes API, creates/updates resources, and stores state. CT runs `ct template`, validates the objects, outputs YAML, and you apply it however you want — `ct apply`, ArgoCD, Flux.
 
 ## State management
 
@@ -108,7 +119,7 @@ Pulumi maintains a **state file** that tracks every resource it manages. This en
 
 ### CT
 
-CT is **stateless**. It generates YAML. Nothing to lock, nothing to corrupt, nothing to import. Your GitOps tool handles the state of what's deployed.
+CT has **no state file**. `ct template` only generates YAML, and your GitOps tool handles the state of what's deployed. `ct apply` keeps one inventory ConfigMap per release, next to the objects, to know what to prune. There is no backend to set up; an existing object is taken over with `--adopt`.
 
 ## Composition
 
@@ -122,21 +133,22 @@ export const pulumiComposeCode = `class MyApp extends pulumi.ComponentResource {
   }
 }`;
 
-export const ctComposeCode = `import { deployment, service }
-  from "github.com/cloudticon/k8s@master";
+export const ctComposeCode = /* ct="compose" */ `import { app }
+  from "github.com/cloudticon/k8s-factories@v1.1.0";
 
 function createApp(
   name: string, image: string, port: number,
 ) {
-  deployment({
-    name, image, port,
+  return app.web({
+    name,
+    image,
+    ports: { http: port },
     replicas: Values.replicas,
   });
-  service({ name, port: 80, targetPort: port });
 }
 
 createApp("api", Values.apiImage, 8080);
-createApp("worker", Values.workerImage, 9090);`;
+createApp("admin", Values.adminImage, 9090);`;
 
 <CodeCompare
   leftCode={ctComposeCode}
@@ -159,7 +171,7 @@ Plain functions. No resource model to learn. Import from any Git URL.
 ## When CT makes more sense
 
 - You only need **Kubernetes manifests** and already have a GitOps pipeline.
-- You want **stateless** generation — no state file, no backend, no locking.
+- You want **no state backend** — no state file to store, share or repair.
 - You want **simple** TypeScript without Pulumi's resource model, outputs, and async patterns.
 - You want generated YAML you can review in a PR before it reaches the cluster.
 

@@ -21,10 +21,12 @@ ct list [flags]
 
 | Flag | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--namespace` | `-n` | `string` | — | Namespace to search for release inventory |
+| `--namespace` | `-n` | `string` | — | Namespace to search |
 | `--all-namespaces` | `-A` | `bool` | `false` | List releases from all namespaces |
 | `--context` | — | `string` | *(current)* | Kubeconfig context to use |
 | `--output` | `-o` | `string` | `table` | Output format: `table`, `json`, or `yaml` |
+
+`ct list` only reads, so it never requires `--context`. Without the flag it uses the current context.
 
 ## Examples
 
@@ -40,7 +42,7 @@ List releases across all namespaces:
 ct list --all-namespaces
 ```
 
-Print output as JSON:
+Print output as JSON, a list of objects with `name`, `namespace` and `resources`:
 
 ```bash
 ct list --all-namespaces --output json

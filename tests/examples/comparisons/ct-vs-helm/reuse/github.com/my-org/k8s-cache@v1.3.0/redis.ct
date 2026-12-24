@@ -1,0 +1,10 @@
+import { app } from "github.com/cloudticon/k8s-factories@v1.1.0";
+
+export function createRedis({ name, size }: { name: string; size: string }) {
+  app.stateful({
+    name,
+    image: "redis:8",
+    replicas: 1,
+    storage: { "/data": size },
+  });
+}

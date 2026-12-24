@@ -17,6 +17,8 @@ ct dev
 ct dev [flags]
 ```
 
+Without a terminal, `--context` is required. See [Choosing the cluster](/ct/cli-overview/#choosing-the-cluster).
+
 ## Flags
 
 | Flag | Type | Default | Description |
@@ -24,6 +26,8 @@ ct dev [flags]
 | `--env-file` | `string` | `".env"` | Path to `.env` file (empty string to skip) |
 | `--context` | `string` | *(current)* | Kubeconfig context to use |
 | `--name` | `string` | `"dev"` | Release name used for labels and inventory |
+| `--create-namespace` | `bool` | `true` | Create the namespace if it does not exist |
+| `--confine-sync` | `bool` | `false` | Sync only files that are inside the project directory, also through links |
 | `--delete` | `bool` | `false` | Delete resources from the last dev inventory and exit |
 
 ## Examples
@@ -69,22 +73,27 @@ ct dev --delete --name dev-alice --context staging
 ```text
 ct dev
   │
-  ├─ Load .env + system environment
+  ├─ Load .env + system environment (.env wins)
   ├─ Bundle + execute dev.ct → extract config + dev targets
-  ├─ Deep merge config.values with values.json
+  ├─ Deep merge config.values with the project's values file
   ├─ Render main.ct with merged values
-  ├─ Inject release labels (managed-by + instance)
   ├─ Resolve dev target selectors from rendered resources
   ├─ Patch workloads (remove probes, override command/env/replicas)
+  ├─ Inject release labels (managed-by + instance)
+  ├─ Create the namespace if it does not exist
   ├─ Apply manifests to cluster (Server-Side Apply)
   ├─ Save release inventory
   │
   └─ Start in parallel:
        ├─ Port forwarding (per target, with reconnect)
        ├─ File sync — local → container (tar + exec, fsnotify)
-       ├─ Log streaming (colored per target)
-       └─ Terminal auto-attach (first target with .terminal)
+       └─ Terminal of the first target with .terminal,
+          or colored logs of every target when none has one
 ```
+
+### Conflicts with other releases
+
+`ct dev` takes back fields that another tool changed, for example `replicas` set by an autoscaler. It does not take over objects of another release: those fail with `not-owned`. To work on a release that was installed with `ct apply`, pass its name with `--name`.
 
 ### Cleanup dev environment
 
@@ -111,4 +120,5 @@ The `dev.ct` file uses four global functions to configure development mode. See 
 ## See also
 
 - [`ct apply`](/ct/cmd-apply/) — apply without dev features
+- [Diagnostics and exit codes](/ct/diagnostics/) — what each error code means
 - [`ct template`](/ct/cmd-template/) — render manifests only

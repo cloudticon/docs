@@ -1,0 +1,24 @@
+import { defineFactory, z } from "github.com/cloudticon/k8s@v1.36.2";
+import { app, env, probe } from "github.com/cloudticon/k8s-factories@v1.1.0";
+
+export const postgres = defineFactory(
+  z.object({
+    name: z.string(),
+    version: z.string(),
+    storage: z.string().optional().describe("Size of the volume (default 10Gi)."),
+  }),
+  ({ name, version, storage }) =>
+    app.stateful({
+      name,
+      image: `postgres:${version}`,
+      runAsUser: 999,
+      ports: { postgres: 5432 },
+      env: {
+        PGDATA: "/var/lib/postgresql/data/pgdata",
+        POSTGRES_PASSWORD: env.secret(name, "password"),
+      },
+      probes: probe.exec(["pg_isready", "-U", "postgres"]),
+      resources: "medium",
+      storage: { "/var/lib/postgresql/data": storage ?? "10Gi" },
+    }),
+);

@@ -1,0 +1,5 @@
+{
+  "replicas": 2,
+  "apiImage": "ghcr.io/acme/api:2.1.0",
+  "adminImage": "ghcr.io/acme/admin:1.4.0"
+}

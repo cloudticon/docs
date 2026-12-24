@@ -30,13 +30,22 @@ export default defineConfig({
         {
           label: "CT CLI",
           items: [
+            { label: "Overview", slug: "ct/cli-overview" },
             { label: "ct init", slug: "ct/cmd-init" },
+            { label: "ct check", slug: "ct/cmd-check" },
             { label: "ct template", slug: "ct/cmd-template" },
+            { label: "ct diff", slug: "ct/cmd-diff" },
             { label: "ct apply", slug: "ct/cmd-apply" },
             { label: "ct delete", slug: "ct/cmd-delete" },
             { label: "ct list", slug: "ct/cmd-list" },
             { label: "ct dev", slug: "ct/cmd-dev" },
+            { label: "ct explain", slug: "ct/cmd-explain" },
             { label: "ct types", slug: "ct/cmd-types" },
+            { label: "Values", slug: "ct/values" },
+            {
+              label: "Diagnostics and exit codes",
+              slug: "ct/diagnostics",
+            },
           ],
         },
         {
@@ -63,7 +72,7 @@ export default defineConfig({
           label: "Patterns",
           items: [
             { label: "Factories", slug: "patterns/high-level-factories" },
-            { label: "Custom factoris", slug: "patterns/factory-helpers" },
+            { label: "Custom factories", slug: "patterns/factory-helpers" },
             { label: "Base Primitive", slug: "patterns/base-primitive" },
             { label: "Shared Factories", slug: "patterns/shared-factories" },
             { label: "Examples", slug: "patterns/examples" },
