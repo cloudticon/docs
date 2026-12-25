@@ -8,22 +8,22 @@ Values passed here are deep-merged on top of your `values.json` (or `values.yaml
 
 ## Signature
 
-```ts
+```ts skip="type signature"
 function config(options: ConfigOptions): void
 ```
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `options` | `ConfigOptions` | yes | Configuration object with namespace and/or values. |
+| `options` | `ConfigOptions` | yes | Configuration object with a namespace and optional values. |
 
 Returns `void`.
 
 ## ConfigOptions
 
-```ts
+```ts skip="type signature"
 interface ConfigOptions {
-  namespace?: string;
-  values?:    Record<string, any>;
+  namespace: string;
+  values?:   Record<string, any>;
 }
 ```
 
@@ -31,14 +31,14 @@ interface ConfigOptions {
 
 #### `namespace`
 
-```ts
-namespace?: string
+```ts skip="type signature"
+namespace: string
 ```
 
-Kubernetes namespace to deploy to during dev mode. Overrides the namespace from `main.ct`.
-If not set, the namespace from the rendered resources is used as-is.
+Kubernetes namespace to deploy to during dev mode. Required: a missing or empty namespace is an error.
+Resources that set their own `namespace` in `main.ct` keep it.
 
-```ts
+```ts skip="dev.ct"
 config({
   namespace: "myapp-dev-john",
 });
@@ -46,7 +46,7 @@ config({
 
 A common pattern is to use `prompt()` to create per-developer namespaces:
 
-```ts
+```ts skip="dev.ct"
 const USERNAME = prompt("Your username?");
 
 config({
@@ -56,15 +56,17 @@ config({
 
 #### `values`
 
-```ts
+```ts skip="type signature"
 values?: Record<string, any>
 ```
 
 Key-value pairs that are **deep-merged** on top of `values.json` before rendering `main.ct`.
 This lets you override any value in your template — toggle dev mode, change domains, set replica counts, etc.
+Add every key that `main.ct` reads to `values.json` too (e.g. `"dev": false`): `ct template` and `ct apply` do not see `dev.ct` and fail with `unknown-values-key` when a key is missing.
 
-```ts
+```ts skip="dev.ct"
 config({
+  namespace: "myapp-dev",
   values: {
     dev: true,
     replicas: 1,
@@ -101,8 +103,9 @@ Given `values.json`:
 
 And `config()` call:
 
-```ts
+```ts skip="dev.ct"
 config({
+  namespace: "myapp-dev",
   values: {
     replicas: 1,
     features: {
@@ -143,7 +146,7 @@ This means `config()` should be called **before** `dev()` — although order doe
 
 ## Full example
 
-```ts
+```ts skip="dev.ct"
 const USERNAME = prompt("Your username?");
 const NAMESPACE = `myapp-dev-${USERNAME}`;
 const BASE_DOMAIN = "dev.example.com";

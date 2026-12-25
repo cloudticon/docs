@@ -8,7 +8,7 @@ Each call registers a target that CT will patch, port-forward, sync files to, an
 
 ## Signature
 
-```ts
+```ts skip="type signature"
 function dev(name: string, options: DevTargetOptions): void
 ```
 
@@ -21,7 +21,7 @@ Returns `void` — the call registers the target internally; there is no return 
 
 ## DevTargetOptions
 
-```ts
+```ts skip="type signature"
 interface DevTargetOptions {
   selector?:   Record<string, string>;
   container?:  string;
@@ -41,15 +41,15 @@ interface DevTargetOptions {
 
 #### `selector`
 
-```ts
+```ts skip="type signature"
 selector?: Record<string, string>
 ```
 
-Manual label selector used to find pods. When omitted, CT automatically extracts `spec.selector.matchLabels` from the Deployment/StatefulSet/DaemonSet named `name` in your rendered `main.ct` output.
+Manual label selector used to find pods. When omitted, CT automatically extracts `spec.selector.matchLabels` from the Deployment/StatefulSet/DaemonSet/ReplicaSet named `name` in your rendered `main.ct` output.
 
-Use this for external resources not defined in `main.ct` (operators, shared databases, etc.):
+A `Job` normally needs it, because Kubernetes generates the selector of a Job only in the cluster: pass the labels of its pod template. Also use this for external resources not defined in `main.ct` (operators, shared databases, etc.):
 
-```ts
+```ts skip="dev.ct"
 dev("postgres", {
   selector: { "cnpg.io/cluster": "postgres" },
   ports: [[5432, 5432]],
@@ -58,14 +58,14 @@ dev("postgres", {
 
 #### `container`
 
-```ts
+```ts skip="type signature"
 container?: string
 ```
 
 Name of the container to target inside the pod. Defaults to the **first container** in the pod spec.
 Use this when a pod has multiple containers (e.g. sidecars) and you want to patch a specific one.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   container: "app",
   command: ["npm", "run", "dev"],
@@ -74,14 +74,14 @@ dev("api", {
 
 #### `sync`
 
-```ts
+```ts skip="type signature"
 sync?: SyncRule[]
 ```
 
 File sync rules — stream file changes from your local machine into the running container.
 See [`SyncRule`](#syncrule) below.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   sync: [{
     from: "./src",
@@ -93,7 +93,7 @@ dev("api", {
 
 #### `ports`
 
-```ts
+```ts skip="type signature"
 ports?: (number | [number, number])[]
 ```
 
@@ -104,7 +104,7 @@ Port forwarding rules. Each entry is either:
 
 Ports are forwarded with **automatic reconnect** when pods restart.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   ports: [
     [3000, 8080],   // localhost:3000 → container:8080
@@ -115,13 +115,13 @@ dev("api", {
 
 #### `terminal`
 
-```ts
+```ts skip="type signature"
 terminal?: string
 ```
 
 Shell command to execute in an attached terminal session. Only **one target** can have a terminal — the first target with `.terminal` set gets attached. When a terminal is active, log streaming is disabled (terminal takes over stdout).
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   terminal: "npm install && bash",
 });
@@ -131,13 +131,13 @@ If `workingDir` is also set, the terminal command is prefixed with `cd <workingD
 
 #### `probes`
 
-```ts
+```ts skip="type signature"
 probes?: boolean  // default: false
 ```
 
-Whether to keep liveness/readiness probes on the workload. Default is `false` — probes are **removed** during dev mode to prevent Kubernetes from restarting your dev container while you're working.
+Whether to keep startup, readiness and liveness probes on the workload. Default is `false` — probes are **removed** during dev mode to prevent Kubernetes from restarting your dev container while you're working.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   probes: true, // keep probes active
 });
@@ -145,13 +145,13 @@ dev("api", {
 
 #### `replicas`
 
-```ts
+```ts skip="type signature"
 replicas?: number
 ```
 
 Override the replica count for the workload. Useful for scaling down to a single replica during development.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   replicas: 1,
 });
@@ -159,13 +159,13 @@ dev("api", {
 
 #### `env`
 
-```ts
+```ts skip="type signature"
 env?: EnvVar[]
 ```
 
 Add or override environment variables on the target container. See [`EnvVar`](#envvar) below.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   env: [
     { name: "NODE_OPTIONS", value: "" },
@@ -176,13 +176,13 @@ dev("api", {
 
 #### `workingDir`
 
-```ts
+```ts skip="type signature"
 workingDir?: string
 ```
 
 Override the container's working directory. Also affects the terminal command — if both `terminal` and `workingDir` are set, the terminal session starts with `cd <workingDir>`.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   workingDir: "/app",
   terminal: "bash",
@@ -192,13 +192,13 @@ dev("api", {
 
 #### `image`
 
-```ts
+```ts skip="type signature"
 image?: string
 ```
 
 Override the container image. Useful when the production image is too minimal for development (e.g. missing shell, node, etc.).
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   image: "node:20-bookworm",
   command: ["npm", "run", "dev"],
@@ -207,13 +207,13 @@ dev("api", {
 
 #### `command`
 
-```ts
+```ts skip="type signature"
 command?: string[]
 ```
 
 Override the container entrypoint command. Replaces `spec.containers[].command` on the patched workload.
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   command: ["npm", "run", "dev"],
 });
@@ -225,7 +225,7 @@ dev("api", {
 
 ### SyncRule
 
-```ts
+```ts skip="type signature"
 interface SyncRule {
   from:      string;    // local directory path (relative to project root)
   to:        string;    // absolute path inside the container
@@ -241,14 +241,14 @@ interface SyncRule {
 | `exclude` | `string[]` | no | Glob patterns to exclude from sync (e.g. `/node_modules`, `/.git`). |
 | `polling` | `boolean` | no | Use polling mode instead of fsnotify. Useful for network filesystems or Docker Desktop volumes. Default: `false`. |
 
-Sync implementation uses `tar` + `kubectl exec`:
+Sync sends `tar` archives through the Kubernetes exec API; it does not need `kubectl`, but the container needs `tar`:
 
 - **Initial sync** — full directory tar streamed on startup.
 - **Incremental sync** — fsnotify watches for changes, 300ms debounce, only changed files are synced.
 
 ### PortRule
 
-```ts
+```ts skip="type signature"
 // As passed to dev():
 type PortInput = number | [local: number, remote: number];
 
@@ -263,7 +263,7 @@ When a single number is passed, both `local` and `remote` are set to that value.
 
 ### EnvVar
 
-```ts
+```ts skip="type signature"
 interface EnvVar {
   name:   string;  // environment variable name
   value:  string;  // environment variable value
@@ -282,12 +282,14 @@ interface EnvVar {
 When you write `dev("api", { ... })` **without** a `selector`, CT automatically:
 
 1. Finds the workload named `"api"` in the rendered `main.ct` output.
-2. Extracts `spec.selector.matchLabels` from the Deployment / StatefulSet / DaemonSet.
+2. Extracts `spec.selector.matchLabels` from the Deployment / StatefulSet / DaemonSet / ReplicaSet.
 3. Uses those labels to find running pods.
 
-Supported workload kinds: `Deployment`, `StatefulSet`, `DaemonSet`.
+Supported workload kinds: `Deployment`, `StatefulSet`, `DaemonSet`, `ReplicaSet`, `Job`.
 
-For external resources, pass `selector` explicitly.
+CT patches a `Job` like the other kinds, but a Job normally has no `spec.selector.matchLabels` in `main.ct`, so pass `selector` with the labels of its pod template. Without it `ct dev` stops with an error.
+
+For external resources, pass `selector` explicitly too.
 
 ## Workload patching
 
@@ -306,7 +308,7 @@ All patches target the container specified by `container` (or the first containe
 
 ## Full example
 
-```ts
+```ts skip="dev.ct"
 dev("api", {
   replicas: 1,
   image: "node:20-bookworm",

@@ -14,7 +14,7 @@ description: Install and use CT VS Code for IntelliSense, URL imports, and diagn
 Prerequisite:
 
 ```bash
-ct version
+ct --version
 ```
 
 The extension expects a working `ct` binary in `PATH`.
@@ -33,7 +33,7 @@ On `.ct` or values file changes it refreshes generated typings and asks TypeScri
 
 You get completions and type checks for:
 
-- `Values` loaded from `values.yaml` or `values.json`
+- `Values` loaded from `values.json`, `values.yaml` or `values.yml`
 - globals from `ct` runtime
 - operator globals when using `ct types --operator`
 - resources and helper APIs imported from URL modules
@@ -44,8 +44,10 @@ CT VS Code resolves URL imports used in `.ct` files and makes them visible to Ty
 
 Example:
 
-```ts
-import { deployment } from "https://github.com/cloudticon/k8s@master";
+```ts ct="url-import"
+import { configMap } from "github.com/cloudticon/k8s@v1.36.2";
+
+configMap({ name: "web", data: { LOG_LEVEL: "info" } });
 ```
 
 Tips:
@@ -57,7 +59,7 @@ Tips:
 
 ```bash
 ct types . --output ./.ct/types
-ct template --values values.yaml
+ct template my-app .
 ```
 
 Add `.ct/types` to your workspace settings if you want explicit include paths.
@@ -72,7 +74,7 @@ Add `.ct/types` to your workspace settings if you want explicit include paths.
 
 ## Extension cannot find `ct`
 
-- Check `ct version` in integrated terminal.
+- Check `ct --version` in integrated terminal.
 - Add CT install path to `PATH`.
 - Restart VS Code after shell profile changes.
 

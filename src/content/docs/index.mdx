@@ -35,27 +35,38 @@ curl -fsSL https://cloudticon.com/install.sh | sudo sh
 
 ## Write TypeScript, not YAML
 
-Readable, type-safe resource definitions with IDE autocomplete — no boilerplate, no templating hacks.
+Readable resource definitions with IDE autocomplete, validated against the Kubernetes API every time you render — no templating hacks.
 
-export const ctCode = `import { deployment, service, ingress } from "github.com/cloudticon/k8s@master";
+export const ctCode = /* ct="hero" */ `import { deployment, service, ingress } from "github.com/cloudticon/k8s@v1.36.2";
 
 const app = "api";
-
 const labels = {
-"app.kubernetes.io/name": app,
-"app.kubernetes.io/part-of": "acme-platform",
-"app.kubernetes.io/managed-by": "ct",
+  "app.kubernetes.io/name": app,
+  "app.kubernetes.io/part-of": "acme-platform",
 };
 
 deployment({
   name: app,
   labels,
-  image: "ghcr.io/acme/api:2.1.0",
   replicas: 3,
-  resources: {
-    requests: { cpu: "100m", memory: "128Mi" },
-    limits: { cpu: "500m", memory: "512Mi" },
-  }
+  selector: { matchLabels: labels },
+  template: {
+    metadata: { labels },
+    spec: {
+      containers: [{
+        name: app,
+        image: "ghcr.io/acme/api:2.1.0",
+        ports: [
+          { name: "http", containerPort: 8080 },
+          { name: "metrics", containerPort: 9090 },
+        ],
+        resources: {
+          requests: { cpu: "100m", memory: "128Mi" },
+          limits: { cpu: "500m", memory: "512Mi" },
+        },
+      }],
+    },
+  },
 });
 
 service({
@@ -63,104 +74,108 @@ service({
   labels,
   selector: labels,
   ports: [
-    { name: "http", port: 80, targetPort: 8080 },
-    { name: "metrics", port: 9090, targetPort: 9090 },
-  ]
+    { name: "http", port: 80, targetPort: "http" },
+    { name: "metrics", port: 9090, targetPort: "metrics" },
+  ],
 });
 
 ingress({
   name: app,
   labels,
-  rules: [
-    {
-      host: "api.acme.com",
-        http: {
-        paths: [
-          {
-          path: "/",
-          pathType: "Prefix",
-          backend: { service: app, port: 80 },
-          },
-        ],
-      },
+  rules: [{
+    host: "api.acme.com",
+    http: {
+      paths: [{
+        path: "/",
+        pathType: "Prefix",
+        backend: { service: { name: app, port: { name: "http" } } },
+      }],
     },
-  ]
+  }],
 });`;
 
-export const yamlCode = `apiVersion: apps/v1
-kind: Deployment
+export const yamlCode = `apiVersion: v1
+kind: Service
 metadata:
-  name: api
   labels:
+    app.kubernetes.io/managed-by: ct
     app.kubernetes.io/name: api
     app.kubernetes.io/part-of: acme-platform
+    ct.cloudticon.com/instance: api
+  name: api
+  namespace: default
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+  selector:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: acme-platform
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
     app.kubernetes.io/managed-by: ct
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: acme-platform
+    ct.cloudticon.com/instance: api
+  name: api
+  namespace: default
 spec:
   replicas: 3
   selector:
     matchLabels:
       app.kubernetes.io/name: api
       app.kubernetes.io/part-of: acme-platform
-      app.kubernetes.io/managed-by: ct
   template:
     metadata:
       labels:
         app.kubernetes.io/name: api
         app.kubernetes.io/part-of: acme-platform
-        app.kubernetes.io/managed-by: ct
     spec:
       containers:
-        - name: api
-          image: ghcr.io/acme/api:2.1.0
+        - image: ghcr.io/acme/api:2.1.0
+          name: api
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 9090
+              name: metrics
           resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: api
-  labels:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: acme-platform
-    app.kubernetes.io/managed-by: ct
-spec:
-  selector:
-    app.kubernetes.io/name: api
-    app.kubernetes.io/part-of: acme-platform
-    app.kubernetes.io/managed-by: ct
-  ports:
-    - name: http
-      port: 80
-      targetPort: 8080
-    - name: metrics
-      port: 9090
-      targetPort: 9090
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: api
   labels:
+    app.kubernetes.io/managed-by: ct
     app.kubernetes.io/name: api
     app.kubernetes.io/part-of: acme-platform
-    app.kubernetes.io/managed-by: ct
+    ct.cloudticon.com/instance: api
+  name: api
+  namespace: default
 spec:
   rules:
     - host: api.acme.com
       http:
         paths:
-          - path: /
-            pathType: Prefix
-            backend:
+          - backend:
               service:
                 name: api
                 port:
-                  number: 80`;
+                  name: http
+            path: /
+            pathType: Prefix`;
 
 <CodeCompare
   leftCode={ctCode}
@@ -172,7 +187,7 @@ spec:
   rightCollapsible
 />
 
-**50 lines vs 80 lines** — labels repeated 5×, indentation 8 levels deep, and that's just one microservice. Now imagine scaling that.
+**56 lines vs 82 lines** — in YAML the same labels are repeated 6×, and that's just one microservice. The gap grows once you extract [your own factory](#build-your-own-factory-in-minutes) or use [k8s-factories](#high-level-library-k8s-factories).
 
 ---
 
@@ -180,7 +195,7 @@ spec:
 
 Add a `dev.ct` file next to your resources:
 
-```ts
+```ts skip="dev.ct: configures ct dev, renders nothing"
 // dev.ct
 config({ namespace: "myapp-dev" });
 
@@ -205,9 +220,9 @@ You don't have to use built-in primitives only — create a custom resource fact
 
 **1. Define the factory** — a plain TypeScript function that calls lower-level primitives:
 
-```ts
+```ts file="github.com/acme/k8s-platform@v1.0.0/web-stack.ct"
 // github.com/acme/k8s-platform/web-stack.ct
-import { deployment, service, ingress } from "github.com/cloudticon/k8s@master";
+import { deployment, service, ingress } from "github.com/cloudticon/k8s@v1.36.2";
 
 interface WebStackOptions {
   name: string;
@@ -216,88 +231,105 @@ interface WebStackOptions {
   host?: string;
 }
 
-export function webApp(opts: WebStackOptions) {
-  const labels = {
-    "app.kubernetes.io/name": opts.name,
-    "app.kubernetes.io/managed-by": "ct",
-  };
+export function webStack({ name, image, replicas = 1, host }: WebStackOptions) {
+  const labels = { "app.kubernetes.io/name": name };
 
   deployment({
-    name: opts.name,
+    name,
     labels,
-    image: opts.image,
-    replicas: opts.replicas ?? 1,
-    resources: {
-      requests: { cpu: "100m", memory: "128Mi" },
-      limits: { cpu: "500m", memory: "512Mi" },
+    replicas,
+    selector: { matchLabels: labels },
+    template: {
+      metadata: { labels },
+      spec: {
+        containers: [{
+          name,
+          image,
+          ports: [{ name: "http", containerPort: 8080 }],
+          resources: {
+            requests: { cpu: "100m", memory: "128Mi" },
+            limits: { cpu: "500m", memory: "512Mi" },
+          },
+        }],
+      },
     },
   });
 
   service({
-    name: opts.name,
+    name,
     labels,
     selector: labels,
-    ports: [{ name: "http", port: 80, targetPort: 8080 }],
+    ports: [{ name: "http", port: 80, targetPort: "http" }],
   });
 
-  if (opts.host) {
+  if (host) {
     ingress({
-      name: opts.name,
+      name,
       labels,
-      rules: [{ host: opts.host, http: { paths: [{ path: "/", pathType: "Prefix", backend: { service: opts.name, port: 80 } }] } }],
+      rules: [{
+        host,
+        http: {
+          paths: [{
+            path: "/",
+            pathType: "Prefix",
+            backend: { service: { name, port: { name: "http" } } },
+          }],
+        },
+      }],
     });
   }
 }
 ```
 
-**2. Push to GitHub** — that's it. No registry, no publish step.
+**2. Push to GitHub and tag it** — that's it. No registry, no publish step.
 
 **3. Import anywhere** — any `.ct` file in any repo can pull your factory by URL:
 
-```ts
-import { webApp } from "github.com/your/repo@master";
+```ts ct="own-factory"
+import { webStack } from "github.com/acme/k8s-platform@v1.0.0/web-stack";
 
-webApp({ 
+webStack({
   name: "api",
   image: "ghcr.io/acme/api:2.1.0",
   replicas: 3,
-  host: "api.acme.com"
+  host: "api.acme.com",
 });
 ```
 
-CT fetches and caches the module at `ct template` time — no `npm install`, no pre-build. Version-pin with a tag (`@v1`), a branch (`@main`), or a commit SHA for full reproducibility.
+CT fetches and caches the module at `ct template` time — no `npm install`, no pre-build. Import a tag (`@v1.0.0`); a branch (`@main`) works too, but it moves. A commit SHA does not work after `@`: to pin every import to a commit and content hash, use [`ct lock`](/ct/lock-and-vendor/). To reject unknown or missing options at render time, declare the function with `defineFactory`: see [Custom factories](/patterns/factory-helpers/).
 
 ---
 
 ## High-level library: k8s-factories
 
-Want less boilerplate for common single-container workloads? Use [k8s-factories](https://github.com/cloudticon/k8s-factories) and start from `webApp()` plus optional `expose()` routing.
+Want less boilerplate for common workloads? Use [k8s-factories](https://github.com/cloudticon/k8s-factories): `app.*` for workloads and `expose.*` for routing.
 
-```ts
-import { webApp, env, vol } from "github.com/cloudticon/k8s-factories@master";
+```ts ct="factories"
+import { app, env, expose, probe, vol } from "github.com/cloudticon/k8s-factories@v1.1.0";
 
-webApp({
+const api = app.web({
   name: "api",
   image: "ghcr.io/acme/api:2.1.0",
-  port: 8080,
+  ports: { http: 8080 },
   env: {
     NODE_ENV: "production",
     DB_PASSWORD: env.secret("db-credentials", "password"),
   },
-  volumes: {
-    "/data": vol.pvc({ size: "10Gi" }),
-    "/cache": vol.emptyDir(),
-  },
-  probes: { path: "/health" },
-  hpa: { min: 2, max: 8, cpu: 75 },
-  expose: {
-    type: "istio",
-    host: "api.acme.com",
-  },
+  volumes: { "/cache": vol.emptyDir() },
+  probes: probe.http("/health"),
+  resources: "small",
+  scaling: { min: 2, max: 8, cpu: 75 },
+});
+
+expose.http({
+  name: "api",
+  hosts: ["api.acme.com"],
+  routes: { "/": api },
+  gateway: { name: "public", namespace: "gateway" },
 });
 ```
 
-This single call creates `Deployment` + `Service`, and can also add HPA, PVC-backed volumes, and inline exposure. For more patterns, see [Examples](/patterns/examples/).
+These two calls render a `Deployment`, `Service`, `HorizontalPodAutoscaler`, `PodDisruptionBudget` and `HTTPRoute`, with health probes and a hardened security context. An option the factory does not know stops the render with `invalid-input`. For workers, jobs, cron jobs, stateful apps and shared platform defaults (`createPlatform`), see [Factories](/patterns/high-level-factories/).
 
 ---
 
@@ -306,7 +338,8 @@ This single call creates `Deployment` + `Service`, and can also add HPA, PVC-bac
 `.ct` files are TypeScript — so you get `if`, `for`, `map`, spread, destructuring, and every other language feature out of the box. No custom DSL, no `{{- if }}` hacks.
 
 **values.json**
-```json
+
+```json ct="loop" file="values.json"
 {
   "domain": "acme.com",
   "apps": [
@@ -317,53 +350,54 @@ This single call creates `Deployment` + `Service`, and can also add HPA, PVC-bac
 }
 ```
 
-**app.ct**
-```ts
-import { deployment, service, ingress } from "github.com/cloudticon/k8s@master";
+**main.ct**
 
-function labels(app: string) {
-  return { "app.kubernetes.io/name": app, "app.kubernetes.io/managed-by": "ct" };
-}
+```ts ct="loop"
+import { deployment, service, ingress } from "github.com/cloudticon/k8s@v1.36.2";
 
-for (const app of Values.apps) {
+for (const { name, image, replicas, public: isPublic } of Values.apps) {
+  const labels = { "app.kubernetes.io/name": name };
+
   deployment({
-    name: app.name,
-    labels: labels(app.name),
-    image: app.image,
-    replicas: app.replicas,
+    name,
+    labels,
+    replicas,
+    selector: { matchLabels: labels },
+    template: {
+      metadata: { labels },
+      spec: {
+        containers: [{ name, image, ports: [{ name: "http", containerPort: 8080 }] }],
+      },
+    },
   });
 
   service({
-    name: app.name,
-    labels: labels(app.name),
-    selector: labels(app.name),
-    ports: [{ name: "http", port: 80, targetPort: 8080 }],
+    name,
+    labels,
+    selector: labels,
+    ports: [{ name: "http", port: 80, targetPort: "http" }],
   });
 
-  if (app.public) {
+  if (isPublic) {
     ingress({
-      name: app.name,
-      labels: labels(app.name),
-      rules: [
-        { 
-          host: `${app.name}.${Values.domain}`,
-          http: { 
-            paths: [
-              { 
-                path: "/",
-                pathType: "Prefix",
-                backend: { service: app.name, port: 80 } 
-              }
-            ] 
-          }
-        }
-      ]
+      name,
+      labels,
+      rules: [{
+        host: `${name}.${Values.domain}`,
+        http: {
+          paths: [{
+            path: "/",
+            pathType: "Prefix",
+            backend: { service: { name, port: { name: "http" } } },
+          }],
+        },
+      }],
     });
   }
 }
 ```
 
-Values come from `values.json` (or `values.yaml`) and are fully typed via `ct types .`. Loop over a list, conditionally create an Ingress, extract a helper function — all in plain TypeScript. No copy-paste drift, no forgotten fields, and the compiler catches every typo.
+Values come from `values.json` (or `values.yaml`) and are typed in the editor via `ct types .`. Loop over a list, conditionally create an Ingress, share a `labels` object — all in plain TypeScript. Reading a key that no values file declares stops the render with `unknown-values-key`, so a typo never falls back to a default.
 
 ---
 
@@ -371,18 +405,31 @@ Values come from `values.json` (or `values.yaml`) and are fully typed via `ct ty
 
 `.ct` files are TypeScript — so your editor already knows how to help. Install the **CT VS Code** extension and run `ct types .` to unlock:
 
-- **Autocomplete for every field** — type `deployment({` and see `name`, `image`, `replicas`, `resources`, `labels` suggested instantly. No guessing field names, no checking docs mid-flow.
+- **Autocomplete for every field** — type `deployment({` and see `name`, `replicas`, `selector`, `template`, `labels` suggested instantly. No guessing field names, no checking docs mid-flow.
 - **Typed Values** — `Values.replicas`, `Values.image` come straight from your `values.json` or `values.yaml`. Rename a key and the editor flags every broken reference.
-- **URL import resolution** — types from `github.com/cloudticon/k8s@master` are fetched, cached, and visible to TypeScript. Jump-to-definition works across packages.
-- **Errors before you run** — misspell a field, pass a number where a string is expected, forget a required property — red squiggles appear immediately, not after `ct template` fails.
+- **URL import resolution** — types from `github.com/cloudticon/k8s@v1.36.2` are fetched, cached, and visible to TypeScript. Jump-to-definition works across packages.
+- **Errors before you run** — misspell a field, pass a number where a string is expected, forget a required property — red squiggles appear while you type.
 
-```ts
+The types are for the editor: ct itself does not type-check. It strips the types and validates the **rendered objects** against the Kubernetes API, so the same mistake also stops `ct template`, `ct check` and `ct apply` in CI. This example is wrong on purpose:
+
+```ts ct="wrong-type" error="invalid-value"
+import { deployment } from "github.com/cloudticon/k8s@v1.36.2";
+
+const labels = { app: "api" };
+
 deployment({
   name: "api",
-  image: "ghcr.io/acme/api:2.1.0",
-  replicas: "3",
-  //          ~~~ Type 'string' is not assignable to type 'number'
+  replicas: "3", // Type 'string' is not assignable to type 'number'
+  selector: { matchLabels: labels },
+  template: {
+    metadata: { labels },
+    spec: { containers: [{ name: "api", image: "ghcr.io/acme/api:2.1.0" }] },
+  },
 });
+```
+
+```text
+Error: main.ct:5:11: Deployment "api" (namespace "default"): spec.replicas: Invalid value: expected an integer, got string [invalid-value]
 ```
 
 The extension watches `.ct` and values files — types refresh automatically on save. See [CT VS Code](/ct-vscode/overview/) for setup details.
@@ -395,21 +442,25 @@ The extension watches `.ct` and values files — types refresh automatically on 
 curl -fsSL https://cloudticon.com/install.sh | sudo sh
 ct init my-app
 cd my-app
+ct check
 ct template my-app-dev . --namespace default
 ```
 
 1. Install CT.
 2. Initialize a project.
-3. Render resources with a release name.
-4. Iterate in VS Code with IntelliSense and `ct types`.
+3. Validate it with every values file: no cluster needed.
+4. Render resources with a release name.
+5. Iterate in VS Code with IntelliSense and `ct types`.
 
 ## Documentation map
 
 - **[CT CLI](/ct/cli-reference/)** — full command and flag reference, workflows, troubleshooting.
+- **[ct check](/ct/cmd-check/)** — render and validate every values file without a cluster.
+- **[ct diff](/ct/cmd-diff/)** — see what an apply would create, change and prune.
 - **[ct delete](/ct/cmd-delete/)** — remove a release from cluster using inventory (no source path required).
-- **[CT vs Helm](/ct/ct-vs-helm/)** — why TypeScript beats Go templates.
-- **[CT Dev](/ct/ct-dev/)** — development mode for Kubernetes — port forwarding, file sync, logs.
+- **[CT vs Helm](/comparisons/ct-vs-helm/)** — why TypeScript beats Go templates.
+- **[CT Dev](/ct-dev/overview/)** — development mode for Kubernetes — port forwarding, file sync, logs.
 - **[CT VS Code](/ct-vscode/overview/)** — extension setup, type generation, diagnostics.
 - **[K8s Resource Factories](/patterns/base-primitive/)** — reusable `resource()` based APIs.
-- **[K8s High-level Factories](/patterns/examples/)** — `webApp()` and `expose()` patterns from `k8s-factories`.
+- **[K8s High-level Factories](/patterns/high-level-factories/)** — `app.*`, `expose.*` and `createPlatform` from `k8s-factories`.
 - **[CT Operator](/ct-operator/plan/)** — runtime and deployment model.

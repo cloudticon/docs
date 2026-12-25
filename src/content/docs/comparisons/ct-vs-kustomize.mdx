@@ -11,8 +11,8 @@ import CodeCompare from "../../../components/CodeCompare.astro";
 | --- | --- | --- |
 | Language | TypeScript | YAML patches + overlays |
 | IDE support | Full IntelliSense, autocomplete, jump-to-definition | YAML schema only |
-| Type safety | Compile-time — generated `.d.ts` | None — patches fail silently on wrong paths |
-| Values / config | Typed JS objects (`values.json`) | `configMapGenerator`, `secretGenerator`, vars |
+| Type safety | Editor types from generated `.d.ts`; every object validated against the Kubernetes API at render time | None — objects are not checked against the API |
+| Values / config | `values.json` or `values.yaml`, layered with `-f` | `configMapGenerator`, `secretGenerator`, vars |
 | Logic | Real functions, loops, conditionals | Strategic merge patches, JSON patches |
 | Reuse | ES module imports from any Git URL | `bases` / `components` references |
 | Composition | Function calls + imports | Directory-based overlays |
@@ -48,28 +48,45 @@ metadata:
 spec:
   replicas: 1`;
 
-export const ctPatchCode = `import { deployment, service, hpa }
-  from "github.com/cloudticon/k8s@master";
+export const ctPatchCode = /* ct="overlay" */ `import {
+  deployment, service, horizontalPodAutoscaler,
+} from "github.com/cloudticon/k8s@v1.36.2";
 
-const env = Values.env; // "dev" | "staging" | "prod"
+const isDev = Values.env === "dev";
+const name = isDev ? "dev-api" : "api";
+const labels = { app: name };
 
-deployment({
-  name: \`\${env === "dev" ? "dev-" : ""}api\`,
-  namespace: Values.namespace,
-  replicas: Values.replicas,
-  image: Values.image,
+const api = deployment({
+  name,
+  // in prod the autoscaler owns the replicas
+  replicas: Values.maxReplicas ? undefined : Values.replicas,
+  selector: { matchLabels: labels },
+  template: {
+    metadata: { labels },
+    spec: {
+      containers: [{
+        name: "api",
+        image: Values.image,
+        resources: { requests: { cpu: "100m" } },
+      }],
+    },
+  },
 });
 
 service({
-  name: "api",
-  namespace: Values.namespace,
-  port: 80,
-  targetPort: 8080,
+  name,
+  selector: labels,
+  ports: [{ port: 80, targetPort: 8080 }],
 });
 
-if (env === "prod") {
-  hpa({
-    name: "api",
+if (Values.maxReplicas) {
+  horizontalPodAutoscaler({
+    name,
+    scaleTargetRef: {
+      apiVersion: api.apiVersion,
+      kind: api.kind,
+      name,
+    },
     minReplicas: Values.replicas,
     maxReplicas: Values.maxReplicas,
   });
@@ -102,20 +119,25 @@ export const kustomizeEnvCode = `# overlays/
 # and adds patches. Shared changes must be
 # replicated or extracted into components.`;
 
-export const ctEnvCode = `ct template . \\
+export const envCommands = `# values.json is the base of every environment
+
+ct template api . \\
   --values values-dev.json \\
   --namespace dev
 
-ct template . \\
+ct template api . \\
   --values values-staging.json \\
   --namespace staging
 
-ct template . \\
+ct template api . \\
   --values values-prod.json \\
-  --namespace prod`;
+  --namespace prod
+
+# or validate all of them at once
+ct check`;
 
 <CodeCompare
-  leftCode={ctEnvCode}
+  leftCode={envCommands}
   leftLang="bash"
   leftTitle="CT"
   rightCode={kustomizeEnvCode}
@@ -123,7 +145,7 @@ ct template . \\
   rightTitle="Kustomize"
 />
 
-Same template, different values. No directory duplication.
+Same template, different values. An environment file holds only what differs: it is merged on top of `values.json`. No directory duplication.
 
 ## Conditional resources
 
@@ -140,9 +162,17 @@ components:
 # Components can only be included or excluded
 # per overlay — no runtime conditionals.`;
 
-export const ctConditionalCode = `if (Values.hpa?.enabled) {
-  hpa({
+export const ctConditionalCode = /* ct="conditional" */ `import { horizontalPodAutoscaler }
+  from "github.com/cloudticon/k8s@v1.36.2";
+
+if (Values.hpa.enabled) {
+  horizontalPodAutoscaler({
     name: "api",
+    scaleTargetRef: {
+      apiVersion: "apps/v1",
+      kind: "Deployment",
+      name: "api",
+    },
     minReplicas: Values.hpa.min,
     maxReplicas: Values.hpa.max,
   });
@@ -171,15 +201,23 @@ namespace: production
 # immutable fields. namePrefix/nameSuffix
 # apply blindly to all resource names.`;
 
-export const ctLabelsCode = `const labels = {
-  "app.kubernetes.io/name": "myapp",
-  "app.kubernetes.io/managed-by": "ct",
-};
+export const ctLabelsCode = /* ct="labels" */ `import { deployment } from "github.com/cloudticon/k8s@v1.36.2";
+
+const selector = { "app.kubernetes.io/name": "myapp-api" };
+const labels = { ...selector, team: "platform" };
 
 deployment({
   name: "myapp-api",
   labels,
-  // ...
+  selector: { matchLabels: selector },
+  template: {
+    metadata: { labels },
+    spec: {
+      containers: [
+        { name: "api", image: "ghcr.io/acme/api:2.1.0" },
+      ],
+    },
+  },
 });`;
 
 <CodeCompare
@@ -191,7 +229,7 @@ deployment({
   rightTitle="Kustomize"
 />
 
-You decide what gets labeled and how. No transformer surprises.
+You decide what gets labeled and how: here `team` stays out of the immutable selector. ct adds only its own release labels to `metadata.labels` and never touches selectors.
 
 ## Debugging
 
@@ -201,7 +239,7 @@ When a patch doesn't apply correctly, it fails silently or produces unexpected o
 
 ### CT
 
-TypeScript errors show at write time in the editor. Runtime errors include stack traces. You can `console.log` intermediate values. Output is deterministic — same values always produce same YAML.
+TypeScript errors show at write time in the editor. Every render validates the objects, and each error names the line of your code, the field and a stable code. Runtime errors include stack traces. Output is deterministic — same values always produce same YAML. `ct diff` shows what an apply would change in the cluster.
 
 ## When Kustomize still makes sense
 

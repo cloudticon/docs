@@ -7,7 +7,8 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro check && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check:examples": "node scripts/check-examples.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

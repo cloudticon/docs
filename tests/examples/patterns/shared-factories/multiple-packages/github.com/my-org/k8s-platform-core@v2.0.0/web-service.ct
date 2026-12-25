@@ -1,0 +1,66 @@
+import { defineFactory, deployment, ingress, service, z } from "github.com/cloudticon/k8s@v1.36.2";
+
+export const webService = defineFactory(
+  z.object({
+    name: z.string(),
+    image: z.string(),
+    replicas: z.number().optional().describe("Number of pods (default 2)."),
+    port: z.number().optional().describe("Port the container listens on (default 8080)."),
+    ingressHost: z.string().optional().describe("Host name; without it no Ingress is rendered."),
+  }),
+  (input) => {
+    const { name } = input;
+    const labels = { "app.kubernetes.io/name": name };
+
+    deployment({
+      name,
+      labels,
+      replicas: input.replicas ?? 2,
+      selector: { matchLabels: labels },
+      template: {
+        metadata: { labels },
+        spec: {
+          containers: [
+            {
+              name,
+              image: input.image,
+              ports: [{ name: "http", containerPort: input.port ?? 8080 }],
+              resources: {
+                requests: { cpu: "100m", memory: "128Mi" },
+                limits: { memory: "512Mi" },
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    service({
+      name,
+      labels,
+      selector: labels,
+      ports: [{ port: 80, targetPort: "http" }],
+    });
+
+    if (input.ingressHost) {
+      ingress({
+        name,
+        labels,
+        rules: [
+          {
+            host: input.ingressHost,
+            http: {
+              paths: [
+                {
+                  path: "/",
+                  pathType: "Prefix",
+                  backend: { service: { name, port: { number: 80 } } },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    }
+  },
+);

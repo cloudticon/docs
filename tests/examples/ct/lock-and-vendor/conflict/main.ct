@@ -1,0 +1,5 @@
+// main.ct
+import { service } from "github.com/cloudticon/k8s@v1.38.1";
+import "./config.ct";
+
+service({ name: "web", selector: { app: "web" }, ports: [{ port: 80 }] });

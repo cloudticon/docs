@@ -71,7 +71,7 @@ Phase 4 is split so that a usable loop ships before the risky parts.
 
 Children in the cluster are garbage-collected through owner references, so the common case needs no code. Operators that create anything outside the cluster (through `fetch`, or in another namespace without an owner reference) register a deletion hook:
 
-```ts
+```ts skip="planned API"
 operator(webApp)
   .reconcile((cr) => { /* ... */ })
   .finalize((cr) => {
@@ -169,7 +169,7 @@ It runs on a kind cluster against copies of the `ProjectSecrets` objects from th
 
 ## Example `operator.ct`
 
-```ts
+```ts skip="planned API"
 import {
   resource,
   z,
