@@ -20,6 +20,7 @@ export default defineConfig({
           label: "Getting Started",
           items: [
             { label: "Install", slug: "home/install" },
+            { label: "Migrate from Helm", slug: "home/migrate-from-helm" },
             {
               label: "Downloads",
               link: "https://github.com/cloudticon/ct/releases",
