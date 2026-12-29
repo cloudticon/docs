@@ -13,6 +13,14 @@ curl -fsSL https://cloudticon.com/install.sh | sudo sh
 
 The script detects your OS and architecture, downloads the matching binary, and places it in `/usr/local/bin/ct`.
 
+Helm's [chart-testing](https://github.com/helm/chart-testing) is also called `ct`. If the installer finds another program at that path, it stops and changes nothing. To keep both, install Cloudticon ct in another directory:
+
+```bash
+curl -fsSL https://cloudticon.com/install.sh | sudo CT_INSTALL_DIR=/opt/cloudticon/bin sh
+```
+
+Both programs keep the name `ct`, so the one whose directory comes first in `PATH` runs. To replace the other program, use `CT_FORCE=1` instead of `CT_INSTALL_DIR`.
+
 ### Via `go install`
 
 If you already have a Go toolchain (1.27+; Go 1.21 and newer downloads the required version itself):
