@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Source of public/og.png: open at a 1200x630 viewport and take a screenshot. -->
+<style>
+  body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 64px 72px;
+    background: #17181c; color: #f2f2f2; font-family: system-ui, "DejaVu Sans", sans-serif;
+    display: flex; flex-direction: column; justify-content: space-between; }
+  .name { font-size: 34px; font-weight: 700; color: #65c8f7; }
+  h1 { font-size: 72px; line-height: 1.12; letter-spacing: -0.02em; margin: 0; }
+  pre { margin: 0; padding: 28px 32px; border-radius: 12px; background: #22272e; color: #adbac7;
+    font: 25px/1.55 "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+  b { color: #f47067; font-weight: 400; } i { color: #65c8f7; font-style: normal; }
+</style>
+<div class="name">Cloudticon ct</div>
+<h1>Replace Helm templates<br>with TypeScript</h1>
+<pre>$ ct check
+<b>Error:</b> <i>main.ct:3:11:</i> Deployment "api":
+`selector` does not match template `labels`</pre>

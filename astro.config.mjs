@@ -91,11 +91,6 @@ export default defineConfig({
             { label: "CT vs Pulumi", slug: "comparisons/ct-vs-pulumi" },
           ],
         },
-        
-        {
-          label: "CT Operator",
-          items: [{ label: "Plan", slug: "ct-operator/plan" }],
-        },
         {
           label: "Manifesto",
           items: [
@@ -107,6 +102,26 @@ export default defineConfig({
         },
       ],
       head: [
+        // Rendered from scripts/og-image.html at 1200x630.
+        {
+          tag: "meta",
+          attrs: { property: "og:image", content: "https://cloudticon.com/og.png" },
+        },
+        {
+          tag: "meta",
+          attrs: { property: "og:image:width", content: "1200" },
+        },
+        {
+          tag: "meta",
+          attrs: { property: "og:image:height", content: "630" },
+        },
+        {
+          tag: "meta",
+          attrs: {
+            property: "og:image:alt",
+            content: "Cloudticon ct: Replace Helm templates with TypeScript",
+          },
+        },
         {
           tag: "link",
           attrs: {

@@ -1,16 +1,17 @@
 ---
-title: Cloudticon
-description: TypeScript-first Kubernetes tooling. Build fast with CT CLI, CT VS Code, and K8s resource factories.
+title: Helm alternative in TypeScript
+description: Write Kubernetes packages in TypeScript instead of Helm templates. ct reports mistakes at your line of code before anything reaches the cluster.
 template: splash
 hero:
-  tagline: TypeScript-first Kubernetes ecosystem.
+  title: Cloudticon ct
+  tagline: Replace Helm templates with TypeScript. See mistakes at your line of code, before anything reaches the cluster.
   actions:
     - text: Get Started
       link: /home/install/
       icon: right-arrow
       variant: primary
     - text: Docs
-      link: home/install/
+      link: /ct/cli-overview/
       variant: minimal
     - text: VS Code
       link: "https://marketplace.visualstudio.com/items?itemName=cloudticon.cloudticon-ct"
@@ -32,6 +33,45 @@ import CodeCompare from "../../components/CodeCompare.astro";
 ```bash
 curl -fsSL https://cloudticon.com/install.sh | sudo sh
 ```
+
+## The error points at your code
+
+A selector that does not match the pod labels is valid YAML, so a Helm chart renders it and the cluster rejects it later. `ct check` finds it without a cluster:
+
+export const ctErrorCode = /* ct="selector" error="invalid-value" */ `import { deployment } from "github.com/cloudticon/k8s@v1.36.2";
+
+deployment({
+  name: "api",
+  replicas: 3,
+  selector: { matchLabels: { app: "api" } },
+  template: {
+    metadata: { labels: { app: "api-server" } },
+    spec: {
+      containers: [{ name: "api", image: "ghcr.io/acme/api:2.1.0" }],
+    },
+  },
+});`;
+
+export const ctErrorOutput = `$ ct check
+base  1 problem
+Error: 1 of 1 variant failed
+base: main.ct:3:11:
+  Deployment "api" (namespace "default"):
+  spec.template.metadata.labels:
+  Invalid value: {"app":"api-server"}:
+  \`selector\` does not match template \`labels\`
+  [invalid-value]`;
+
+<CodeCompare
+  leftCode={ctErrorCode}
+  leftLang="ts"
+  leftTitle="main.ct"
+  rightCode={ctErrorOutput}
+  rightLang="text"
+  rightTitle="What ct tells you (wrapped)"
+/>
+
+---
 
 ## Write TypeScript, not YAML
 
@@ -463,4 +503,3 @@ ct template my-app-dev . --namespace default
 - **[CT VS Code](/ct-vscode/overview/)** — extension setup, type generation, diagnostics.
 - **[K8s Resource Factories](/patterns/base-primitive/)** — reusable `resource()` based APIs.
 - **[K8s High-level Factories](/patterns/high-level-factories/)** — `app.*`, `expose.*` and `createPlatform` from `k8s-factories`.
-- **[CT Operator](/ct-operator/plan/)** — runtime and deployment model.
