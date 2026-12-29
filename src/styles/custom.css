@@ -70,7 +70,8 @@
 }
 
 .hero .tagline {
-  font-size: var(--sl-text-2xl);
+  font-size: clamp(1.25rem, 4vw, var(--sl-text-2xl));
+  line-height: 1.4;
   opacity: 0.85;
 }
 
